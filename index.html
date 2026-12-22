@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#111217">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AI 사용량">
+  <meta name="robots" content="noindex, nofollow">
+  <title>AI 사용량</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    :root {
+      color-scheme: dark;
+      --ground: #111217;
+      --shell: #18191F;
+      --shell-rim: rgba(255, 255, 255, 0.08);
+      --tile: #22242C;
+      --tile-hover: #282B35;
+      --tile-rim: rgba(255, 255, 255, 0.085);
+      --tile-rim-active: rgba(255, 255, 255, 0.22);
+      --tile-specular: rgba(255, 255, 255, 0.075);
+      --recess: #15171D;
+      --recess-rim: rgba(255, 255, 255, 0.08);
+      --ink-1: rgba(255, 255, 255, 0.95);
+      --ink-2: rgba(255, 255, 255, 0.72);
+      --ink-3: rgba(255, 255, 255, 0.56);
+      --inv-ink: #14151B;
+      --track: rgba(255, 255, 255, 0.14);
+      --bar-normal: rgba(255, 255, 255, 0.92);
+      --bar-warn: #F5A63B;
+      --bar-crit: #FF6259;
+      --chip-bg: #2E313C;
+      --chip-rim: rgba(255, 255, 255, 0.16);
+      --good: #34D399;
+      --radius-shell: 24px;
+      --radius-tile: 16px;
+      --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--ground);
+      color: var(--ink-1);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding:
+        max(16px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(20px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    @media (min-width: 600px) {
+      body {
+        padding: 48px 24px 40px;
+      }
+    }
+
+    .app {
+      width: 100%;
+      max-width: 432px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 4px 0;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--ink-1);
+      line-height: 1.25;
+    }
+
+    .sync-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--good);
+      flex: 0 0 auto;
+    }
+
+    .sync-dot[data-state="warn"] { background: var(--bar-warn); }
+    .sync-dot[data-state="crit"] { background: var(--bar-crit); }
+    .sync-dot[data-state="loading"] { background: var(--ink-2); }
+
+    .refresh-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 1px solid var(--tile-rim);
+      background: var(--tile);
+      color: var(--ink-1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: background 160ms var(--ease), border-color 160ms var(--ease), transform 140ms var(--ease);
+    }
+
+    .refresh-btn:hover {
+      background: var(--tile-hover);
+      border-color: var(--tile-rim-active);
+    }
+
+    .refresh-btn:active {
+      transform: scale(0.95);
+    }
+
+    .refresh-btn:focus-visible {
+      outline: 2px solid #5EA6FF;
+      outline-offset: 2px;
+    }
+
+    .refresh-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .refresh-btn.is-loading svg {
+      animation: spin 750ms linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Shell wrapping 2x2 grid — matches macOS AIUsage popover pod */
+    .shell {
+      background: var(--shell);
+      border: 1px solid var(--shell-rim);
+      border-radius: var(--radius-shell);
+      padding: 12px;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.06),
+        0 18px 40px rgba(0, 0, 0, 0.42);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .empty-state {
+      padding: 28px 14px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 13.5px;
+    }
+
+    /* Card button */
+    .tile {
+      appearance: none;
+      font: inherit;
+      text-align: left;
+      width: 100%;
+      min-height: 122px;
+      padding: 13px 13px 12px;
+      border-radius: var(--radius-tile);
+      background: var(--tile);
+      border: 1px solid var(--tile-rim);
+      box-shadow: inset 0 1px 0 var(--tile-specular);
+      color: var(--ink-1);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 160ms var(--ease), border-color 160ms var(--ease), transform 140ms var(--ease);
+    }
+
+    .tile:hover {
+      background: var(--tile-hover);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .tile:active {
+      transform: scale(0.985);
+    }
+
+    .tile:focus-visible {
+      outline: 2px solid #5EA6FF;
+      outline-offset: 2px;
+    }
+
+    .tile.is-selected {
+      border-color: var(--tile-rim-active);
+      background: var(--tile-hover);
+    }
+
+    .tile.is-recessed {
+      background: var(--recess);
+      border-color: var(--recess-rim);
+      box-shadow: none;
+    }
+
+    /* Row 1: Account name + optional ticket pill */
+    .tile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 24px;
+    }
+
+    .tile-id {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tile-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      letter-spacing: -0.01em;
+    }
+
+    .tile-role {
+      font-size: 12.5px;
+      font-weight: 450;
+      color: var(--ink-3);
+    }
+
+    .ticket-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid var(--chip-rim);
+      color: var(--ink-1);
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .ticket-pill.is-emph {
+      background: var(--ink-1);
+      border-color: transparent;
+      color: var(--inv-ink);
+    }
+
+    .ticket-pill.is-urgent {
+      border-color: rgba(245, 166, 59, 0.55);
+      color: #FCD38D;
+    }
+
+    /* Row 2: Hero % + Countdown */
+    .tile-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 2px;
+      min-width: 0;
+    }
+
+    .hero-num {
+      display: inline-flex;
+      align-items: baseline;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .hero-digits {
+      font-size: clamp(23px, 6.5vw, 31px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--ink-1);
+    }
+
+    .hero-digits.is-muted {
+      color: var(--ink-2);
+    }
+
+    .hero-unit {
+      font-size: clamp(13px, 3.6vw, 16px);
+      font-weight: 600;
+      color: var(--ink-2);
+      margin-left: 1px;
+    }
+
+    .hero-meta {
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+      text-align: right;
+    }
+
+    .hero-meta.is-danger {
+      color: var(--bar-crit);
+    }
+
+    /* Row 3: Progress bar */
+    .bar-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--track);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--bar-normal);
+      transition: width 200ms var(--ease);
+    }
+
+    .bar-fill.is-warn { background: var(--bar-warn); }
+    .bar-fill.is-crit { background: var(--bar-crit); }
+    .bar-fill.is-dim { opacity: 0.45; }
+
+    .bar-track.is-unknown {
+      background: repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.14) 0 6px,
+        transparent 6px 11px
+      );
+    }
+
+    /* Row 4: Secondary limit */
+    .tile-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-height: 18px;
+      font-size: 12px;
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub-label {
+      color: var(--ink-3);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sub-label.is-warn { color: var(--bar-warn); font-weight: 600; }
+    .sub-label.is-ink2 { color: var(--ink-2); }
+
+    .sub-val {
+      color: var(--ink-2);
+      font-weight: 650;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .sub-val.is-crit { color: var(--bar-crit); }
+
+    /* Alert body (login needed / expired) */
+    .tile-alert {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 0 4px;
+    }
+
+    .alert-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--bar-crit);
+      line-height: 1.3;
+    }
+
+    .alert-title.is-warn { color: var(--bar-warn); }
+
+    .alert-desc {
+      font-size: 12px;
+      color: var(--ink-3);
+      line-height: 1.35;
+    }
+
+    /* Selected detail strip (expands smoothly below grid without disturbing 2x2 symmetry) */
+    .detail-panel {
+      margin-top: 10px;
+      padding: 13px 14px;
+      border-radius: var(--radius-tile);
+      background: #1D1F27;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .detail-panel[hidden] { display: none; }
+
+    .detail-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .detail-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      color: var(--ink-1);
+    }
+
+    .detail-close {
+      min-width: 36px;
+      height: 36px;
+      margin: -8px -6px -8px 0;
+      border: 0;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 18px;
+      line-height: 1;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .detail-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink-1);
+    }
+
+    .detail-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .detail-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .detail-key {
+      color: var(--ink-3);
+      flex: 0 0 auto;
+    }
+
+    .detail-val {
+      color: var(--ink-2);
+      text-align: right;
+      font-weight: 550;
+    }
+
+    .detail-val.is-crit { color: var(--bar-crit); }
+    .detail-val.is-warn { color: var(--bar-warn); }
+
+    .detail-ticket-box {
+      margin-top: 2px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 12.5px;
+    }
+
+    .detail-ticket-main {
+      color: var(--ink-1);
+      font-weight: 600;
+    }
+
+    .detail-ticket-hint {
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    /* Notice / empty / error banners */
+    .banner {
+      padding: 10px 13px;
+      border-radius: 14px;
+      background: rgba(245, 166, 59, 0.12);
+      border: 1px solid rgba(245, 166, 59, 0.28);
+      color: #FCD38D;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .banner.is-crit {
+      background: rgba(255, 98, 89, 0.12);
+      border-color: rgba(255, 98, 89, 0.30);
+      color: #FFADA8;
+    }
+
+    .banner[hidden] { display: none; }
+
+    .foot-note {
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.52);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Skeleton loading state */
+    .skeleton-tile {
+      min-height: 122px;
+      border-radius: var(--radius-tile);
+      background: var(--tile);
+      border: 1px solid var(--tile-rim);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .skel-bar {
+      height: 12px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    /* Compact phone tuning (<= 390px, incl. Galaxy S25 360px & 320px) */
+    @media (max-width: 390px) {
+      .tile { padding: 12px 11px 11px; min-height: 116px; }
+      .hero-meta { font-size: 11.5px; }
+      .ticket-pill { font-size: 10.5px; padding: 0 7px; height: 21px; }
+    }
+
+    @media (max-width: 350px) {
+      body { padding-left: 10px; padding-right: 10px; }
+      .shell { padding: 10px; border-radius: 20px; }
+      .grid { gap: 8px; }
+      .tile { padding: 11px 10px 10px; min-height: 112px; border-radius: 14px; }
+      .hero-meta { font-size: 11px; }
+      .tile-title { font-size: 12.5px; }
+      .tile-role { font-size: 11.5px; }
+      .ticket-pill { font-size: 10.5px; padding: 0 6px; height: 20px; }
+      .tile-sub { font-size: 11.5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">AI 사용량</h1>
+        <div class="sync-meta" id="syncMeta" aria-live="polite">
+          <span class="sync-dot" id="syncDot" data-state="loading"></span>
+          <span id="syncText">불러오는 중</span>
+        </div>
+      </div>
+      <button type="button" class="refresh-btn" id="refreshBtn" aria-label="사용량 새로고침" title="새로고침">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+    </header>
+
+    <div class="banner" id="banner" role="status" hidden></div>
+
+    <section class="shell" aria-label="구독 사용량">
+      <div class="grid" id="grid">
+        <div class="skeleton-tile"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:44%;height:26px"></div><div class="skel-bar" style="width:100%;height:5px"></div><div class="skel-bar" style="width:68%"></div></div>
+        <div class="skeleton-tile"><div class="skel-bar" style="width:52%"></div><div class="skel-bar" style="width:44%;height:26px"></div><div class="skel-bar" style="width:100%;height:5px"></div><div class="skel-bar" style="width:68%"></div></div>
+        <div class="skeleton-tile"><div class="skel-bar" style="width:44%"></div><div class="skel-bar" style="width:44%;height:26px"></div><div class="skel-bar" style="width:100%;height:5px"></div><div class="skel-bar" style="width:58%"></div></div>
+        <div class="skeleton-tile"><div class="skel-bar" style="width:48%"></div><div class="skel-bar" style="width:44%;height:26px"></div><div class="skel-bar" style="width:100%;height:5px"></div><div class="skel-bar" style="width:62%"></div></div>
+      </div>
+      <div class="detail-panel" id="detailPanel" hidden></div>
+    </section>
+
+    <footer class="foot-note">
+      <span>카드를 누르면 초기화 시각 상세</span>
+      <span id="clockKst"></span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const OWNER = "tsagi2045";
+      const REPO = "ai-usage-m7v3";
+      const DATA_BRANCH = "data";
+      const CACHE_KEY = "ai_usage_pages_cache_v1";
+      const ETAG_KEY = "ai_usage_pages_etag_v1";
+      const STALE_WARN_SEC = 40 * 60;
+      const STALE_CRIT_SEC = 120 * 60;
+      const AUTO_POLL_MS = 180 * 1000;
+      const FOCUS_DEBOUNCE_MS = 30 * 1000;
+
+      const gridEl = document.getElementById("grid");
+      const detailEl = document.getElementById("detailPanel");
+      const syncDotEl = document.getElementById("syncDot");
+      const syncTextEl = document.getElementById("syncText");
+      const bannerEl = document.getElementById("banner");
+      const refreshBtn = document.getElementById("refreshBtn");
+      const clockKstEl = document.getElementById("clockKst");
+
+      let currentData = null;
+      let selectedSlotId = null;
+      let fetchError = null;
+      let usingCachedFallback = false;
+      let isFetching = false;
+      let lastFetchAtMs = 0;
+
+      const kstPartsFmt = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
+
+      function kstParts(ts) {
+        const parts = {};
+        for (const p of kstPartsFmt.formatToParts(new Date(ts * 1000))) {
+          if (p.type !== "literal") parts[p.type] = p.value;
+        }
+        return parts;
+      }
+
+      function kstClock(ts) {
+        const p = kstParts(ts);
+        return `${p.hour}:${p.minute}`;
+      }
+
+      function kstDayKey(ts) {
+        const p = kstParts(ts);
+        return `${p.year}-${p.month}-${p.day}`;
+      }
+
+      function nowSec() {
+        return Math.floor(Date.now() / 1000);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // S1 & S2 parity
+      function remainingPct(win, now) {
+        if (!win || typeof win.usedPercent !== "number" || !Number.isFinite(win.usedPercent)) return null;
+        if (typeof win.resetsAt === "number" && win.resetsAt <= now) return null;
+        const raw = Math.min(100, Math.max(0, 100 - win.usedPercent));
+        if (raw <= 1e-6) return 0;
+        return Math.max(1, Math.floor(raw + 1e-6));
+      }
+
+      function usageBand(rem) {
+        if (rem <= 0) return "exhausted";
+        if (rem < 25) return "crit";
+        if (rem < 50) return "warn";
+        return "normal";
+      }
+
+      function countdownText(resetsAt, now) {
+        if (typeof resetsAt !== "number") return "";
+        const diff = Math.floor(resetsAt - now);
+        if (diff <= 0) return "초기화됨";
+        const days = Math.floor(diff / 86400);
+        const hours = Math.floor((diff % 86400) / 3600);
+        const mins = Math.floor((diff % 3600) / 60);
+        if (days > 0) return hours > 0 ? `${days}일 ${hours}시간` : `${days}일`;
+        if (hours > 0) return mins > 0 ? `${hours}시간 ${mins}분` : `${hours}시간`;
+        return `${Math.max(mins, 1)}분`;
+      }
+
+      function freshnessText(ts, now) {
+        if (typeof ts !== "number") return "기록 없음";
+        const diff = Math.max(0, Math.floor(now - ts));
+        if (diff < 60) return "방금";
+        const mins = Math.floor(diff / 60);
+        if (mins < 60) return `${mins}분 전`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `${hours}시간 전`;
+        return `${Math.floor(hours / 24)}일 전`;
+      }
+
+      function exactKstText(ts, now, verb = "초기화") {
+        if (typeof ts !== "number") return null;
+        const p = kstParts(ts);
+        const hm = `${p.hour}:${p.minute}`;
+        const key = `${p.year}-${p.month}-${p.day}`;
+        if (key === kstDayKey(now)) return `오늘 ${hm} ${verb}`;
+        if (key === kstDayKey(now + 86400)) return `내일 ${hm} ${verb}`;
+        return `${p.month}/${p.day}(${p.weekday}) ${hm} ${verb}`;
+      }
+
+      function shortResumeText(ts, now) {
+        if (typeof ts !== "number" || ts <= now) return "초기화 대기";
+        const p = kstParts(ts);
+        const hm = `${p.hour}:${p.minute}`;
+        const key = `${p.year}-${p.month}-${p.day}`;
+        if (key === kstDayKey(now)) return `오늘 ${hm} 초기화`;
+        if (key === kstDayKey(now + 86400)) return `내일 ${hm} 초기화`;
+        return `${p.weekday} ${hm} 초기화`;
+      }
+
+      function activeGrants(tickets, now) {
+        if (!tickets || !Array.isArray(tickets.grants)) return [];
+        return tickets.grants.filter(
+          (g) => g && typeof g.left === "number" && Number.isFinite(g.left) && g.left > 0 && (g.endsAt == null || g.endsAt > now)
+        );
+      }
+
+      function totalTickets(tickets, now) {
+        return activeGrants(tickets, now).reduce((sum, g) => sum + Math.floor(g.left), 0);
+      }
+
+      function isTicketCooling(tickets, now) {
+        return Boolean(tickets && typeof tickets.cooldownUntil === "number" && tickets.cooldownUntil > now);
+      }
+
+      function hasUsableTicket(tickets, now) {
+        if (isTicketCooling(tickets, now)) return false;
+        return activeGrants(tickets, now).some((g) => g.usable === true);
+      }
+
+      function ticketUrgent(tickets, now) {
+        return activeGrants(tickets, now).some((g) => typeof g.endsAt === "number" && (g.endsAt - now) <= 2 * 86400);
+      }
+
+      function renderSubRow(slot, now, depleted) {
+        if (depleted) {
+          const resume = shortResumeText(slot.main && slot.main.resetsAt, now);
+          return `<div class="tile-sub"><span class="sub-label is-ink2">${escapeHtml(resume)}</span></div>`;
+        }
+        if (slot.extraUsage) {
+          return `<div class="tile-sub"><span class="sub-label is-warn">초과 사용</span></div>`;
+        }
+        if (slot.sub) {
+          const label = slot.sub.label || (slot.sub.kind === "five_hour" ? "5시간" : "보조");
+          const rem = remainingPct(slot.sub, now);
+          if (rem !== null) {
+            const crit = rem < 25 ? " is-crit" : "";
+            return `<div class="tile-sub"><span class="sub-label">${escapeHtml(label)}</span><span class="sub-val${crit}">${rem}%</span></div>`;
+          }
+          return `<div class="tile-sub"><span class="sub-label">${escapeHtml(label)}</span><span class="sub-label">초기화 대기</span></div>`;
+        }
+        return `<div class="tile-sub"><span class="sub-label">주간 전용</span></div>`;
+      }
+
+      function renderTile(slot, now) {
+        const selected = selectedSlotId === slot.id;
+        const tkCount = slot.provider === "claude" ? totalTickets(slot.tickets, now) : 0;
+        const tkUrgent = slot.provider === "claude" && ticketUrgent(slot.tickets, now);
+        const mainRem = remainingPct(slot.main, now);
+        const isDepleted = slot.status === "ok" && mainRem === 0;
+        const isUnstarted = slot.status === "ok" && slot.main && slot.main.waiting && slot.main.usedPercent <= 1e-6 && mainRem !== null;
+        const isRecessed = ["expired", "login_required", "wrong_account"].includes(slot.status) || isDepleted || (slot.status === "ok" && mainRem === null);
+
+        const pillHtml = tkCount > 0 && slot.status !== "expired"
+          ? `<span class="ticket-pill${isDepleted && hasUsableTicket(slot.tickets, now) ? " is-emph" : tkUrgent ? " is-urgent" : ""}">초기화 ${tkCount}</span>`
+          : "";
+
+        const headHtml = `
+          <div class="tile-head">
+            <span class="tile-id">
+              <span class="tile-title">${escapeHtml(slot.title)}</span>
+              ${slot.role ? `<span class="tile-role">${escapeHtml(slot.role)}</span>` : ""}
+            </span>
+            ${pillHtml}
+          </div>`;
+
+        let bodyHtml = "";
+        if (slot.status === "expired") {
+          bodyHtml = `
+            <div class="tile-alert">
+              <div class="alert-title is-warn">구독 만료됨</div>
+              <div class="alert-desc">Mac에서 계정을 정리해 주세요</div>
+            </div>`;
+        } else if (slot.status === "login_required" || slot.status === "wrong_account") {
+          const msg = slot.status === "wrong_account" ? "다른 계정 로그인됨" : "로그인 필요";
+          const desc = slot.status === "wrong_account" ? "설정된 계정과 달라요" : "Mac에서 재연결 필요";
+          bodyHtml = `
+            <div class="tile-alert">
+              <div class="alert-title">${msg}</div>
+              <div class="alert-desc">${desc}</div>
+            </div>`;
+        } else if (slot.status === "failed") {
+          if (mainRem !== null) {
+            const band = usageBand(mainRem);
+            const fillCls = band === "crit" ? " is-crit" : band === "warn" ? " is-warn" : "";
+            bodyHtml = `
+              <div class="tile-hero">
+                <span class="hero-num"><span class="hero-digits is-muted">${mainRem}</span><span class="hero-unit">%</span></span>
+                <span class="hero-meta is-danger">조회 실패</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill is-dim${fillCls}" style="width:${mainRem}%"></div></div>
+              ${renderSubRow(slot, now, false)}`;
+          } else {
+            bodyHtml = `
+              <div class="tile-hero">
+                <span class="hero-num"><span class="hero-digits is-muted">—</span></span>
+                <span class="hero-meta is-danger">조회 실패</span>
+              </div>
+              <div class="bar-track is-unknown"></div>
+              ${renderSubRow(slot, now, false)}`;
+          }
+        } else if (mainRem === null) {
+          const passed = slot.main && typeof slot.main.resetsAt === "number" && slot.main.resetsAt <= now;
+          bodyHtml = `
+            <div class="tile-hero">
+              <span class="hero-num"><span class="hero-digits is-muted">—</span></span>
+              <span class="hero-meta">${passed ? "초기화 대기" : "확인 전"}</span>
+            </div>
+            <div class="bar-track is-unknown"></div>
+            ${renderSubRow(slot, now, false)}`;
+        } else if (isUnstarted) {
+          bodyHtml = `
+            <div class="tile-hero">
+              <span class="hero-num"><span class="hero-digits">${mainRem}</span><span class="hero-unit">%</span></span>
+              <span class="hero-meta"></span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${mainRem}%"></div></div>
+            <div class="tile-sub"><span class="sub-label">첫 사용 시 시작</span></div>`;
+        } else if (isDepleted) {
+          bodyHtml = `
+            <div class="tile-hero">
+              <span class="hero-num"><span class="hero-digits is-muted">0</span><span class="hero-unit">%</span></span>
+              <span class="hero-meta">소진</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:0%"></div></div>
+            ${renderSubRow(slot, now, true)}`;
+        } else {
+          const band = usageBand(mainRem);
+          const fillCls = band === "crit" ? " is-crit" : band === "warn" ? " is-warn" : "";
+          const cd = countdownText(slot.main && slot.main.resetsAt, now);
+          bodyHtml = `
+            <div class="tile-hero">
+              <span class="hero-num"><span class="hero-digits">${mainRem}</span><span class="hero-unit">%</span></span>
+              <span class="hero-meta">${escapeHtml(cd)}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill${fillCls}" style="width:${mainRem}%"></div></div>
+            ${renderSubRow(slot, now, false)}`;
+        }
+
+        const fullName = slot.role ? `${slot.title} ${slot.role}` : slot.title;
+        const classes = ["tile"];
+        if (isRecessed) classes.push("is-recessed");
+        if (selected) classes.push("is-selected");
+
+        return `<button type="button" class="${classes.join(" ")}" data-slot-id="${escapeHtml(slot.id)}" aria-expanded="${selected}" aria-label="${escapeHtml(fullName)} 상세 보기">${headHtml}${bodyHtml}</button>`;
+      }
+
+      function renderDetail(slot, now) {
+        if (!slot) {
+          detailEl.hidden = true;
+          detailEl.innerHTML = "";
+          return;
+        }
+        const fullName = slot.role ? `${slot.title} ${slot.role}` : slot.title;
+        const rows = [];
+
+        if (slot.status === "expired") {
+          rows.push({ k: "상태", v: "구독 만료됨 · Mac에서 정리 필요", cls: "is-warn" });
+        } else if (slot.status === "login_required") {
+          rows.push({ k: "상태", v: "로그인 필요 · Mac에서 재연결 필요", cls: "is-crit" });
+        } else if (slot.status === "wrong_account") {
+          rows.push({ k: "상태", v: "다른 계정 로그인됨 · Mac에서 확인 필요", cls: "is-crit" });
+        } else if (slot.status === "failed") {
+          rows.push({ k: "상태", v: "최근 조회 실패 · 이전 수치 표시 중", cls: "is-crit" });
+        }
+
+        if (slot.main) {
+          const rem = remainingPct(slot.main, now);
+          let resetStr;
+          if (slot.main.waiting) {
+            resetStr = "첫 사용 시 시작";
+          } else if (typeof slot.main.resetsAt === "number" && slot.main.resetsAt <= now) {
+            resetStr = "새 수치 확인 대기";
+          } else {
+            resetStr = exactKstText(slot.main.resetsAt, now) || "—";
+          }
+          rows.push({ k: "주간 한도", v: rem !== null ? `${rem}% 남음 · ${resetStr}` : resetStr });
+        }
+
+        if (slot.sub) {
+          const label = slot.sub.label || "보조 한도";
+          const rem = remainingPct(slot.sub, now);
+          let subVal = "";
+          if (slot.sub.waiting) {
+            subVal = `${rem !== null ? rem + "% · " : ""}첫 사용 시 시작`;
+          } else if (typeof slot.sub.resetsAt === "number" && slot.sub.resetsAt <= now) {
+            subVal = "새 수치 확인 대기";
+          } else if (rem !== null && typeof slot.sub.resetsAt === "number") {
+            const cd = countdownText(slot.sub.resetsAt, now);
+            const hm = kstClock(slot.sub.resetsAt);
+            subVal = slot.sub.kind === "five_hour"
+              ? `${rem}% · ${cd} 뒤 (${hm})`
+              : `${rem}% · ${exactKstText(slot.sub.resetsAt, now)}`;
+          } else if (rem !== null) {
+            subVal = `${rem}% 남음`;
+          } else {
+            subVal = "새 수치 확인 대기";
+          }
+          rows.push({ k: label, v: subVal });
+        } else if (slot.status === "ok") {
+          rows.push({ k: "보조 한도", v: "주간 전용" });
+        }
+
+        rows.push({ k: "Mac 측정", v: freshnessText(slot.updatedAt, now) });
+
+        let ticketHtml = "";
+        if (slot.provider === "claude" && slot.status !== "expired") {
+          const grants = activeGrants(slot.tickets, now);
+          if (grants.length > 0) {
+            const summary = grants.map((g) => {
+              const exp = exactKstText(g.endsAt, now, "만료");
+              return `${g.title} ${Math.floor(g.left)}장${exp ? ` · ${exp}` : ""}`;
+            }).join(" / ");
+            let hint;
+            if (isTicketCooling(slot.tickets, now)) {
+              hint = `재사용 대기 중 (${exactKstText(slot.tickets.cooldownUntil, now, "해제")})`;
+            } else if (hasUsableTicket(slot.tickets, now)) {
+              hint = 'T3 Code에서 "Claude 초기화해 줘"로 요청 가능';
+            } else {
+              hint = "현재 조건에서는 사용할 수 없어요 (한도 소진 후 사용 가능)";
+            }
+            ticketHtml = `
+              <div class="detail-ticket-box">
+                <div class="detail-ticket-main">${escapeHtml(summary)}</div>
+                <div class="detail-ticket-hint">${escapeHtml(hint)}</div>
+              </div>`;
+          } else {
+            rows.push({ k: "초기화권", v: "사용 가능한 초기화권 없음" });
+          }
+        }
+
+        detailEl.innerHTML = `
+          <div class="detail-head">
+            <span class="detail-title">${escapeHtml(fullName)}</span>
+            <button type="button" class="detail-close" id="detailCloseBtn" aria-label="상세 닫기">×</button>
+          </div>
+          <div class="detail-rows">
+            ${rows.map((r) => `<div class="detail-row"><span class="detail-key">${escapeHtml(r.k)}</span><span class="detail-val${r.cls ? " " + r.cls : ""}">${escapeHtml(r.v)}</span></div>`).join("")}
+          </div>
+          ${ticketHtml}`;
+        detailEl.hidden = false;
+
+        const closeBtn = document.getElementById("detailCloseBtn");
+        if (closeBtn) {
+          closeBtn.addEventListener("click", () => {
+            selectedSlotId = null;
+            render();
+          });
+        }
+      }
+
+      function render() {
+        const now = nowSec();
+        clockKstEl.textContent = `KST ${kstClock(now)}`;
+
+        if (!currentData || !Array.isArray(currentData.slots)) {
+          if (fetchError) {
+            syncDotEl.dataset.state = "crit";
+            syncTextEl.textContent = "연결 실패";
+            bannerEl.hidden = false;
+            bannerEl.className = "banner is-crit";
+            bannerEl.textContent = "사용량 데이터를 불러오지 못했습니다. 네트워크를 확인한 뒤 새로고침을 눌러 주세요.";
+            gridEl.innerHTML = "";
+            detailEl.hidden = true;
+          }
+          return;
+        }
+
+        if (currentData.slots.length === 0) {
+          syncDotEl.dataset.state = "warn";
+          syncTextEl.textContent = "표시할 계정 없음";
+          bannerEl.hidden = true;
+          gridEl.innerHTML = `<div class="empty-state" style="grid-column:1 / -1">등록된 구독 계정이 없습니다.</div>`;
+          detailEl.hidden = true;
+          return;
+        }
+
+        const age = Math.max(0, now - (currentData.generatedAt || now));
+        const ageLabel = freshnessText(currentData.generatedAt, now);
+
+        if (usingCachedFallback && fetchError) {
+          syncDotEl.dataset.state = "warn";
+          syncTextEl.textContent = `오프라인 · ${ageLabel} 저장값`;
+          bannerEl.hidden = false;
+          bannerEl.className = "banner";
+          bannerEl.textContent = "지금 새로 불러오지 못해 마지막으로 저장된 수치를 표시합니다.";
+        } else if (age >= STALE_CRIT_SEC) {
+          syncDotEl.dataset.state = "crit";
+          syncTextEl.textContent = `${ageLabel} 동기화`;
+          bannerEl.hidden = false;
+          bannerEl.className = "banner is-crit";
+          bannerEl.textContent = "Mac 동기화가 2시간 이상 멈춰 있습니다. Mac 전원이나 네트워크 상태를 확인해 주세요.";
+        } else if (age >= STALE_WARN_SEC) {
+          syncDotEl.dataset.state = "warn";
+          syncTextEl.textContent = `${ageLabel} 동기화`;
+          bannerEl.hidden = false;
+          bannerEl.className = "banner";
+          bannerEl.textContent = `마지막 동기화가 ${ageLabel}입니다. Mac이 대기 중일 수 있습니다.`;
+        } else {
+          syncDotEl.dataset.state = "ok";
+          syncTextEl.textContent = age < 60 ? "방금 동기화" : `${ageLabel} 동기화`;
+          bannerEl.hidden = true;
+        }
+
+        gridEl.innerHTML = currentData.slots.map((slot) => renderTile(slot, now)).join("");
+        gridEl.querySelectorAll("[data-slot-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-slot-id");
+            selectedSlotId = selectedSlotId === id ? null : id;
+            render();
+          });
+        });
+
+        const selectedSlot = currentData.slots.find((s) => s.id === selectedSlotId) || null;
+        renderDetail(selectedSlot, now);
+      }
+
+      function readCachedData() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+          return cached && Array.isArray(cached.slots) ? cached : null;
+        } catch {
+          return null;
+        }
+      }
+
+      async function fetchWithTimeout(url, headers = {}, timeoutMs = 8000) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          return await fetch(url, { headers, cache: "no-cache", signal: ctrl.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      function buildDemoEdgeScenario() {
+        const now = nowSec();
+        return {
+          v: 1,
+          generatedAt: now - 45,
+          slots: [
+            {
+              id: "agy1", provider: "agy", title: "AGY", role: "메인", status: "ok", updatedAt: now - 60,
+              main: { kind: "seven_day", label: "주간", usedPercent: 0, resetsAt: now + 14 * 3600 + 30 * 60, waiting: false },
+              sub: { kind: "five_hour", label: "5시간", usedPercent: 86.0, resetsAt: now + 4200, waiting: false },
+              extraUsage: false, tickets: null,
+            },
+            {
+              id: "agy2", provider: "agy", title: "AGY", role: "서브", status: "login_required", updatedAt: now - 600,
+              main: null, sub: null, extraUsage: false, tickets: null,
+            },
+            {
+              id: "codex", provider: "codex", title: "Codex", role: null, status: "ok", updatedAt: now - 120,
+              main: { kind: "seven_day", label: "주간", usedPercent: 100, resetsAt: now + 18 * 3600, waiting: false },
+              sub: null, extraUsage: false, tickets: null,
+            },
+            {
+              id: "cc1", provider: "claude", title: "Claude", role: null, status: "ok", updatedAt: now - 90,
+              main: { kind: "seven_day", label: "주간", usedPercent: 100, resetsAt: now + 2 * 86400, waiting: false },
+              sub: { kind: "scoped:Fable", label: "Fable", usedPercent: 100, resetsAt: now + 2 * 86400, waiting: false },
+              extraUsage: false,
+              tickets: { checkedAt: now - 300, cooldownUntil: null, grants: [{ kind: "other", title: "Weekly 초기화권", left: 1, usable: true, endsAt: now + 36 * 3600 }] },
+            },
+          ],
+        };
+      }
+
+      async function loadData(manual = false) {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("scenario") === "edge") {
+          currentData = buildDemoEdgeScenario();
+          fetchError = null;
+          usingCachedFallback = false;
+          render();
+          return;
+        }
+        if (isFetching) return;
+        if (!manual && lastFetchAtMs > 0 && Date.now() - lastFetchAtMs < FOCUS_DEBOUNCE_MS) return;
+
+        // Hydrate from cache immediately on cold start so user sees instant numbers while refreshing
+        if (!currentData) {
+          const cached = readCachedData();
+          if (cached) {
+            currentData = cached;
+            render();
+          }
+        }
+
+        isFetching = true;
+        lastFetchAtMs = Date.now();
+        refreshBtn.classList.add("is-loading");
+        if (!currentData) {
+          syncDotEl.dataset.state = "loading";
+          syncTextEl.textContent = "불러오는 중";
+        }
+
+        const isLocal = ["localhost", "127.0.0.1", ""].includes(window.location.hostname) || params.get("local") === "1";
+        let loaded = null;
+        let notModified = false;
+        let lastErr = null;
+
+        if (isLocal) {
+          try {
+            const resp = await fetchWithTimeout(`./usage.json?t=${Math.floor(Date.now() / 5000)}`);
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const parsed = await resp.json();
+            if (parsed && Array.isArray(parsed.slots)) loaded = parsed;
+          } catch (err) {
+            lastErr = err;
+          }
+        } else {
+          // 1. GitHub Contents API with ETag (304 responses don't consume 60/hr unauth quota)
+          try {
+            const headers = { Accept: "application/vnd.github.raw+json" };
+            let savedEtag = null;
+            try { savedEtag = localStorage.getItem(ETAG_KEY); } catch {}
+            if (savedEtag && currentData) headers["If-None-Match"] = savedEtag;
+            const resp = await fetchWithTimeout(
+              `https://api.github.com/repos/${OWNER}/${REPO}/contents/usage.json?ref=${DATA_BRANCH}`,
+              headers
+            );
+            if (resp.status === 304 && currentData) {
+              notModified = true;
+            } else if (resp.ok) {
+              const etag = resp.headers.get("ETag");
+              const parsed = await resp.json();
+              if (parsed && Array.isArray(parsed.slots)) {
+                loaded = parsed;
+                if (etag) {
+                  try { localStorage.setItem(ETAG_KEY, etag); } catch {}
+                }
+              }
+            } else {
+              throw new Error(`API HTTP ${resp.status}`);
+            }
+          } catch (err) {
+            lastErr = err;
+          }
+
+          // 2. Unlimited CDN fallback via raw.githubusercontent.com
+          if (!loaded && !notModified) {
+            try {
+              const resp = await fetchWithTimeout(
+                `https://raw.githubusercontent.com/${OWNER}/${REPO}/${DATA_BRANCH}/usage.json?t=${Math.floor(Date.now() / 60000)}`
+              );
+              if (!resp.ok) throw new Error(`RAW HTTP ${resp.status}`);
+              const parsed = await resp.json();
+              if (parsed && Array.isArray(parsed.slots)) loaded = parsed;
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+
+          // 3. Cold-start only fallback to static ./usage.json (never clobber fresher cached data!)
+          if (!loaded && !notModified && !currentData) {
+            try {
+              const resp = await fetchWithTimeout("./usage.json");
+              if (resp.ok) {
+                const parsed = await resp.json();
+                if (parsed && Array.isArray(parsed.slots)) {
+                  loaded = parsed;
+                  usingCachedFallback = true;
+                }
+              }
+            } catch {}
+          }
+        }
+
+        if (notModified) {
+          fetchError = null;
+          usingCachedFallback = false;
+        } else if (loaded) {
+          const prevTs = (currentData && typeof currentData.generatedAt === "number") ? currentData.generatedAt : 0;
+          const nextTs = typeof loaded.generatedAt === "number" ? loaded.generatedAt : 0;
+          if (!currentData || nextTs >= prevTs) {
+            currentData = loaded;
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify(loaded)); } catch {}
+          }
+          fetchError = null;
+          if (!usingCachedFallback) usingCachedFallback = false;
+        } else {
+          fetchError = lastErr || new Error("load failed");
+          if (currentData) usingCachedFallback = true;
+        }
+
+        isFetching = false;
+        refreshBtn.classList.remove("is-loading");
+        render();
+      }
+
+      refreshBtn.addEventListener("click", () => loadData(true));
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") loadData(false);
+      });
+      window.addEventListener("focus", () => loadData(false));
+
+      loadData(true);
+      setInterval(() => {
+        if (currentData) render();
+      }, 15 * 1000);
+      setInterval(() => {
+        if (document.visibilityState === "visible") loadData(false);
+      }, AUTO_POLL_MS);
+    })();
+  </script>
+</body>
+</html>

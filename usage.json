@@ -1,0 +1,112 @@
+{
+  "v": 1,
+  "generatedAt": 1797953590,
+  "slots": [
+    {
+      "id": "agy1",
+      "provider": "agy",
+      "title": "AGY",
+      "role": "메인",
+      "status": "ok",
+      "updatedAt": 1797952444,
+      "attemptedAt": 1797952444,
+      "main": {
+        "kind": "seven_day",
+        "label": "주간",
+        "usedPercent": 0.11,
+        "resetsAt": 1798410602,
+        "waiting": false
+      },
+      "sub": {
+        "kind": "five_hour",
+        "label": "5시간",
+        "usedPercent": 0.0,
+        "resetsAt": null,
+        "waiting": true
+      },
+      "extraUsage": false,
+      "tickets": null
+    },
+    {
+      "id": "agy2",
+      "provider": "agy",
+      "title": "AGY",
+      "role": "서브",
+      "status": "ok",
+      "updatedAt": 1797953507,
+      "attemptedAt": 1797953507,
+      "main": {
+        "kind": "seven_day",
+        "label": "주간",
+        "usedPercent": 43.73,
+        "resetsAt": 1798302211,
+        "waiting": false
+      },
+      "sub": {
+        "kind": "five_hour",
+        "label": "5시간",
+        "usedPercent": 9.5,
+        "resetsAt": 1797955203,
+        "waiting": false
+      },
+      "extraUsage": false,
+      "tickets": null
+    },
+    {
+      "id": "codex",
+      "provider": "codex",
+      "title": "Codex",
+      "role": null,
+      "status": "ok",
+      "updatedAt": 1797953508,
+      "attemptedAt": 1797953508,
+      "main": {
+        "kind": "seven_day",
+        "label": "주간",
+        "usedPercent": 64.0,
+        "resetsAt": 1798344434,
+        "waiting": false
+      },
+      "sub": null,
+      "extraUsage": false,
+      "tickets": null
+    },
+    {
+      "id": "cc1",
+      "provider": "claude",
+      "title": "Claude",
+      "role": null,
+      "status": "ok",
+      "updatedAt": 1797953569,
+      "attemptedAt": 1797953569,
+      "main": {
+        "kind": "seven_day",
+        "label": "주간",
+        "usedPercent": 47.0,
+        "resetsAt": 1798192800,
+        "waiting": false
+      },
+      "sub": {
+        "kind": "scoped:Fable",
+        "label": "Fable",
+        "usedPercent": 70.0,
+        "resetsAt": 1798192800,
+        "waiting": false
+      },
+      "extraUsage": false,
+      "tickets": {
+        "checkedAt": 1797910996,
+        "cooldownUntil": null,
+        "grants": [
+          {
+            "kind": "other",
+            "title": "Weekly 초기화권",
+            "left": 1,
+            "usable": true,
+            "endsAt": 1798185540
+          }
+        ]
+      }
+    }
+  ]
+}
